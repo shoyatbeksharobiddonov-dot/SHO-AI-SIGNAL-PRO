@@ -10,7 +10,26 @@ CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET")
 
 
-def send_telegram(message):
+def send_telegram(message, chat_id=None):
+    target_chat_id = chat_id or CHAT_ID
+
+    if not BOT_TOKEN or not target_chat_id:
+        raise RuntimeError("Telegram sozlamalari topilmadi")
+
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+
+    response = requests.post(
+        url,
+        json={
+            "chat_id": target_chat_id,
+            "text": message,
+            "parse_mode": "HTML"
+        },
+        timeout=20
+    )
+
+    response.raise_for_status()
+    return response.json()
     if not BOT_TOKEN or not CHAT_ID:
         raise RuntimeError("Telegram sozlamalari topilmadi")
 
@@ -85,6 +104,19 @@ def webhook():
         return jsonify({"error": "Telegram delivery failed"}), 502
 
 
+@app.route("/telegram", methods=["POST"])
+def telegram():
+    data = request.get_json(silent=True) or {}
+    message = data.get("message", {})
+    text = message.get("text", "")
+    chat_id = message.get("chat", {}).get("id")
+
+    if text == "/start" and chat_id:
+        send_telegram(
+            "Assalomu alaykum! AI-SIGNAL-PRO botiga xush kelibsiz."
+        )
+
+    return jsonify({"ok": True})
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
