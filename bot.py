@@ -3,7 +3,7 @@ import hmac
 import requests
 from flask import Flask, request, jsonify
 
-app = Flask(name)
+app = Flask(_name_)
 
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
@@ -85,7 +85,7 @@ def webhook():
         return jsonify({"error": "Telegram delivery failed"}), 502
 
 
-if name == "main":
+if _name_ == "_main_":
     app.run(
         host="0.0.0.0",
         port=int(os.getenv("PORT", 10000))
