@@ -1,0 +1,92 @@
+import os
+import hmac
+import requests
+from flask import Flask, request, jsonify
+
+app = Flask(name)
+
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET")
+
+
+def send_telegram(message):
+    if not BOT_TOKEN or not CHAT_ID:
+        raise RuntimeError("Telegram sozlamalari topilmadi")
+
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+
+    response = requests.post(
+        url,
+        json={
+            "chat_id": CHAT_ID,
+            "text": message,
+            "parse_mode": "HTML"
+        },
+        timeout=20
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+@app.route("/", methods=["GET"])
+def home():
+    return jsonify({
+        "status": "online",
+        "bot": "AI-SIGNAL-PRO"
+    })
+
+
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON"}), 400
+
+    received_secret = str(data.get("secret", ""))
+
+    if not WEBHOOK_SECRET or not hmac.compare_digest(
+        received_secret, WEBHOOK_SECRET
+    ):
+        return jsonify({"error": "Unauthorized"}), 401
+
+    action = str(data.get("action", "")).upper()
+
+    if action not in ("BUY", "SELL"):
+        return jsonify({"error": "Invalid signal"}), 400
+
+    symbol = str(data.get("symbol", "XAUUSD"))
+    timeframe = str(data.get("timeframe", "5m"))
+    entry = str(data.get("entry", "N/A"))
+    stop_loss = str(data.get("sl", "N/A"))
+    take_profit = str(data.get("tp", "N/A"))
+    strength = str(data.get("strength", "N/A"))
+
+    message = (
+        "🚨 <b>AI-SIGNAL-PRO</b>\n\n"
+        f"📊 Bozor: {symbol}\n"
+        f"⏱ Timeframe: {timeframe}\n"
+        f"📈 Signal: <b>{action}</b>\n\n"
+        f"💰 Entry: {entry}\n"
+        f"🛑 Stop Loss: {stop_loss}\n"
+        f"🎯 Take Profit: {take_profit}\n"
+        f"💪 Signal kuchi: {strength}\n\n"
+        "⚠️ Signal avtomatik tahlilga asoslangan. "
+        "Savdodan oldin tekshiring."
+    )
+
+    try:
+        send_telegram(message)
+        return jsonify({"status": "signal_sent"}), 200
+
+    except Exception as error:
+        app.logger.exception("Telegram yuborish xatosi")
+        return jsonify({"error": "Telegram delivery failed"}), 502
+
+
+if name == "main":
+    app.run(
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", 10000))
+    )
